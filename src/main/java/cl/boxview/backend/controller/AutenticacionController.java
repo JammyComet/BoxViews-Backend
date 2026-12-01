@@ -26,6 +26,28 @@ public class AutenticacionController {
         return new UsuarioActualResponse(usuario.usuarioId(),usuario.correo(),usuario.rol(),usuario.sucursalId());
     }
 
+    public record AltaEmpleado(String correo, String contrasena, cl.boxview.backend.servicio.RolOperativo rol) {}
+    @PostMapping("/empleados")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void registrarEmpleado(@AuthenticationPrincipal UsuarioSesion usuario, @RequestBody AltaEmpleado datos) {
+        servicio.registrarEmpleado(usuario, datos.correo(), datos.contrasena(), datos.rol());
+    }
+
+    public record EstadoEmpleado(String correo, Boolean activo) {}
+    @PutMapping("/empleados/estado")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void estadoEmpleado(@AuthenticationPrincipal UsuarioSesion usuario, @RequestBody EstadoEmpleado datos) {
+        if (datos.activo() == null) throw new cl.boxview.backend.servicio.ReglaNegocioException("Indica el estado de la cuenta");
+        servicio.estadoEmpleado(usuario, datos.correo(), datos.activo());
+    }
+
+    public record CambioClave(String actual, String nueva) {}
+    @PutMapping("/contrasena")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cambiarClave(@AuthenticationPrincipal UsuarioSesion usuario, @RequestBody CambioClave datos) {
+        servicio.cambiarClave(usuario.usuarioId(), datos.actual(), datos.nueva());
+    }
+
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void salir(@AuthenticationPrincipal UsuarioSesion usuario,

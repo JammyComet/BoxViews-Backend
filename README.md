@@ -145,3 +145,15 @@ En una segunda terminal: `Invoke-RestMethod http://localhost:8080/api/estado`.
 Cuentas nuevas de prueba: `tienda.alameda@boxview.cl`, `tienda.providencia@boxview.cl`, `jefe.tienda.alameda@boxview.cl`, `jefe.tienda.providencia@boxview.cl`. Contraseña: valor de `BOXVIEW_DEMO_PASSWORD`, predeterminado `DemoBoxView2026!` en el perfil local. Las cuentas preexistentes mantienen sus credenciales.
 
 Se añadió un test HTTP que verifica las cuatro cuentas, rol, sucursal, rechazo de operaciones no migradas y revocación. Maven no está instalado en el entorno de preparación del ZIP: ejecutar la suite completa localmente antes de aprobar el paso. El paso 10 no añade todavía CRUD remoto de personal ni sincroniza las cuentas Room creadas manualmente.
+
+## Paso 11 — Gestión de credenciales y catálogo Android
+
+Endpoints adicionales autenticados:
+
+- `POST /api/auth/empleados`: `{ "correo": "...", "contrasena": "...", "rol": "TRABAJADOR_TIENDA" }`. Solo administración; roles de empleado, sucursal derivada del token. No otorga Gerencia ni Administración. Un reintento con los mismos correo, rol, sucursal y contraseña de una cuenta activa no crea duplicados ni cambia credenciales existentes.
+- `PUT /api/auth/empleados/estado`: `{ "correo": "...", "activo": false }`. Solo administración de la misma sucursal, sin cuentas de Administración ni Gerencia. Desactivar revoca todas las sesiones existentes. Las asignaciones operativas todavía se conservan en Android/Room.
+- `PUT /api/auth/contrasena`: `{ "actual": "...", "nueva": "..." }`. Todos los roles autenticados, requiere contraseña actual, nueva diferente, mínimo 8 caracteres y máximo 72 bytes UTF-8. Revoca todas las sesiones del usuario; volver a iniciar sesión. No es recuperación de contraseña olvidada.
+
+Los tres endpoints responden 204 al completar. Se mantienen los endpoints de catálogo del paso 8, incluida la creación mediante abastecimiento y recepción. El bloqueo de la cuenta durante login/cambio de contraseña evita emitir sesiones con credenciales antiguas tras el cambio. Las pruebas HTTP añadidas cubren cambio de clave, revocación, alta repetida, restricciones de rol/sucursal y reactivación.
+
+Pruebas pendientes de ejecución en el equipo: `mvn clean test`; `docker compose up -d mysql`; `mvn spring-boot:run "-Dspring-boot.run.profiles=local"`. No eliminar volúmenes ni contraseñas previas. No se ha ejecutado Maven en el entorno de preparación.

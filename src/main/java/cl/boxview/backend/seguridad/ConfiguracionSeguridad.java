@@ -29,6 +29,9 @@ public class ConfiguracionSeguridad {
                 .requestMatchers(HttpMethod.POST,"/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/auth/me").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/auth/logout").authenticated()
+                .requestMatchers(HttpMethod.PUT,"/api/auth/contrasena").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/auth/empleados").hasRole("ADMIN_SUCURSAL")
+                .requestMatchers(HttpMethod.PUT,"/api/auth/empleados/estado").hasRole("ADMIN_SUCURSAL")
                 // Los perfiles de tienda aún no tienen operaciones remotas migradas.
                 .anyRequest().hasAnyRole("JEFE_BODEGA","OPERADOR_BODEGA","ADMIN_SUCURSAL","GERENCIA"))
             .exceptionHandling(e->e

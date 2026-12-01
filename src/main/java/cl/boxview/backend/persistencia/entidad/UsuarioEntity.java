@@ -25,5 +25,6 @@ public class UsuarioEntity {
     public RolOperativo getRol() {return rol;}
     public Long getSucursalId() {return sucursalId;}
     public boolean isActivo() {return activo;}
+    public void setClaveHash(String hash) {this.claveHash=hash;}
     public void setActivo(boolean activo) {this.activo=activo;}
 }

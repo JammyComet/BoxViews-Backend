@@ -99,6 +99,47 @@ class AutenticacionControllerHttpTest {
                .andExpect(status().isUnauthorized());
         }
     }
+    @Test void cambioClaveRevocaTodasLasSesiones() throws Exception {
+        String token=iniciar("tienda.alameda@boxview.cl");
+        String segundo=iniciar("tienda.alameda@boxview.cl");
+        mvc.perform(put("/api/auth/contrasena").header("Authorization","Bearer "+token)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"actual\":\"incorrecta\",\"nueva\":\"NuevaClave2026!\"}"))
+            .andExpect(status().isUnprocessableEntity());
+        mvc.perform(put("/api/auth/contrasena").header("Authorization","Bearer "+token)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"actual\":\"DemoBoxView2026!\",\"nueva\":\"NuevaClave2026!\"}"))
+            .andExpect(status().isNoContent());
+        for (String t : new String[]{token, segundo})
+            mvc.perform(get("/api/auth/me").header("Authorization","Bearer "+t)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"correo\":\"tienda.alameda@boxview.cl\",\"contrasena\":\"DemoBoxView2026!\"}"))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"correo\":\"tienda.alameda@boxview.cl\",\"contrasena\":\"NuevaClave2026!\"}"))
+            .andExpect(status().isOk());
+    }
+    @Test void altaYEstadoEmpleadoRespetanRolSucursalYRevocacion() throws Exception {
+        String admin=iniciar("admin.alameda@boxview.cl");
+        String otro=iniciar("admin.providencia@boxview.cl");
+        String operador=iniciar("bodega@boxview.cl");
+        String alta="{\"correo\":\"nuevo11@boxview.cl\",\"contrasena\":\"DemoBoxView2026!\",\"rol\":\"TRABAJADOR_TIENDA\"}";
+        mvc.perform(post("/api/auth/empleados").header("Authorization","Bearer "+operador).contentType(MediaType.APPLICATION_JSON).content(alta))
+            .andExpect(status().isForbidden());
+        mvc.perform(post("/api/auth/empleados").header("Authorization","Bearer "+admin).contentType(MediaType.APPLICATION_JSON).content(alta.replace("TRABAJADOR_TIENDA","GERENCIA")))
+            .andExpect(status().isUnprocessableEntity());
+        for(int i=0;i<2;i++) mvc.perform(post("/api/auth/empleados").header("Authorization","Bearer "+admin).contentType(MediaType.APPLICATION_JSON).content(alta))
+            .andExpect(status().isNoContent());
+        String nuevo=iniciar("nuevo11@boxview.cl");
+        mvc.perform(get("/api/auth/me").header("Authorization","Bearer "+nuevo)).andExpect(status().isOk()).andExpect(jsonPath("$.sucursalId").value(1));
+        String estado="{\"correo\":\"nuevo11@boxview.cl\",\"activo\":false}";
+        mvc.perform(put("/api/auth/empleados/estado").header("Authorization","Bearer "+otro).contentType(MediaType.APPLICATION_JSON).content(estado))
+            .andExpect(status().isForbidden());
+        mvc.perform(put("/api/auth/empleados/estado").header("Authorization","Bearer "+admin).contentType(MediaType.APPLICATION_JSON).content(estado))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/auth/me").header("Authorization","Bearer "+nuevo)).andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/auth/empleados/estado").header("Authorization","Bearer "+admin).contentType(MediaType.APPLICATION_JSON).content(estado.replace("false","true")))
+            .andExpect(status().isNoContent());
+        iniciar("nuevo11@boxview.cl");
+    }
     @Test void claveAlmacenadaNoEsTextoPlano() {
         var usuario=usuarios.findByCorreoIgnoreCase("admin.alameda@boxview.cl").orElseThrow();
         assertNotEquals("DemoBoxView2026!",usuario.getClaveHash());
