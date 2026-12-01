@@ -79,6 +79,26 @@ class AutenticacionControllerHttpTest {
         mvc.perform(get("/api/auth/me").header("Authorization","Bearer "+token))
            .andExpect(status().isUnauthorized());
     }
+    @Test void perfilesTiendaAutenticanSinAccesoAOperacionesNoMigradas() throws Exception {
+        String[][] cuentas = {
+            {"tienda.alameda@boxview.cl","TRABAJADOR_TIENDA","1"},
+            {"tienda.providencia@boxview.cl","TRABAJADOR_TIENDA","2"},
+            {"jefe.tienda.alameda@boxview.cl","JEFE_TIENDA","1"},
+            {"jefe.tienda.providencia@boxview.cl","JEFE_TIENDA","2"}
+        };
+        for (String[] cuenta : cuentas) {
+            String token=iniciar(cuenta[0]);
+            mvc.perform(get("/api/auth/me").header("Authorization","Bearer "+token))
+               .andExpect(status().isOk()).andExpect(jsonPath("$.rol").value(cuenta[1]))
+               .andExpect(jsonPath("$.sucursalId").value(Integer.parseInt(cuenta[2])));
+            mvc.perform(get("/api/productos").header("Authorization","Bearer "+token))
+               .andExpect(status().isForbidden());
+            mvc.perform(post("/api/auth/logout").header("Authorization","Bearer "+token))
+               .andExpect(status().isNoContent());
+            mvc.perform(get("/api/auth/me").header("Authorization","Bearer "+token))
+               .andExpect(status().isUnauthorized());
+        }
+    }
     @Test void claveAlmacenadaNoEsTextoPlano() {
         var usuario=usuarios.findByCorreoIgnoreCase("admin.alameda@boxview.cl").orElseThrow();
         assertNotEquals("DemoBoxView2026!",usuario.getClaveHash());

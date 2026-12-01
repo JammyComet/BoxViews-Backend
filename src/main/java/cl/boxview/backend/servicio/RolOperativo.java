@@ -5,5 +5,7 @@ public enum RolOperativo {
     JEFE_BODEGA,
     OPERADOR_BODEGA,
     ADMIN_SUCURSAL,
-    GERENCIA
+    GERENCIA,
+    TRABAJADOR_TIENDA,
+    JEFE_TIENDA
 }

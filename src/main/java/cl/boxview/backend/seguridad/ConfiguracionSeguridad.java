@@ -27,7 +27,10 @@ public class ConfiguracionSeguridad {
             .authorizeHttpRequests(a->a
                 .requestMatchers(HttpMethod.GET,"/api/estado").permitAll()
                 .requestMatchers(HttpMethod.POST,"/api/auth/login").permitAll()
-                .anyRequest().authenticated())
+                .requestMatchers(HttpMethod.GET,"/api/auth/me").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/auth/logout").authenticated()
+                // Los perfiles de tienda aún no tienen operaciones remotas migradas.
+                .anyRequest().hasAnyRole("JEFE_BODEGA","OPERADOR_BODEGA","ADMIN_SUCURSAL","GERENCIA"))
             .exceptionHandling(e->e
                 .authenticationEntryPoint((req,res,ex)->{
                     res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);

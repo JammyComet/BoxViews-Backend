@@ -126,3 +126,22 @@ git push
 - **Persistencia:** `ddl-auto=update` es temporal. Antes del despliegue, migrar con Flyway y crear usuarios mediante un proceso administrativo seguro; cambiar todas las credenciales.
 - **Sin sincronización Android:** la app sigue usando Room local. Aún falta Retrofit, unificar el origen de verdad del stock y adaptar el inicio de sesión de Android.
 - Aún hay módulos pendientes (traslados y existencias de tienda, recuperación de contraseña, permisos de otros roles). Esta entrega no equivale al proyecto final del EFT.
+
+## Paso 10 — Inicio de sesión oficial Android y perfiles de tienda
+
+Mantiene la API y lógica de negocio del paso 8. Se añaden los roles `JEFE_TIENDA` y `TRABAJADOR_TIENDA` y cuatro cuentas demo de tienda (Alameda y Providencia) con el perfil `local`. Conserva las cuentas existentes y sus contraseñas; no las sobrescribe. Los perfiles nuevos pueden usar `/api/auth/login`, `/api/auth/me` y `/api/auth/logout`; las operaciones remotas de tienda aún no migradas se rechazan con 403. Los roles anteriores conservan sus permisos y operaciones originales.
+
+El inicializador local detecta si la columna `usuarios.rol` de MySQL es un ENUM antiguo y, si falta alguno de los nuevos roles, lo amplía antes de crear cuentas. No borra tablas ni datos. Esta adaptación es solo para el entorno local; producción requiere una migración formal. Mantén la carpeta/proyecto Docker original y su archivo `.env` para reutilizar el volumen. No ejecutar `docker compose down -v`.
+
+### Probar en IntelliJ IDEA (raíz del backend)
+```powershell
+docker compose up -d mysql
+docker compose ps
+mvn clean test
+mvn spring-boot:run "-Dspring-boot.run.profiles=local"
+```
+En una segunda terminal: `Invoke-RestMethod http://localhost:8080/api/estado`.
+
+Cuentas nuevas de prueba: `tienda.alameda@boxview.cl`, `tienda.providencia@boxview.cl`, `jefe.tienda.alameda@boxview.cl`, `jefe.tienda.providencia@boxview.cl`. Contraseña: valor de `BOXVIEW_DEMO_PASSWORD`, predeterminado `DemoBoxView2026!` en el perfil local. Las cuentas preexistentes mantienen sus credenciales.
+
+Se añadió un test HTTP que verifica las cuatro cuentas, rol, sucursal, rechazo de operaciones no migradas y revocación. Maven no está instalado en el entorno de preparación del ZIP: ejecutar la suite completa localmente antes de aprobar el paso. El paso 10 no añade todavía CRUD remoto de personal ni sincroniza las cuentas Room creadas manualmente.
