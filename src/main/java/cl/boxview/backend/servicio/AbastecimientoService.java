@@ -201,6 +201,7 @@ public class AbastecimientoService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("Producto inexistente: " + id));
         exigir(!producto.isPendienteCatalogo(),
                 "Un producto reservado no puede volver a solicitarse como existente");
+        exigir(producto.isActivo(), "No se puede solicitar un producto desactivado");
         return producto;
     }
 

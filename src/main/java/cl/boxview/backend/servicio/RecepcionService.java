@@ -123,6 +123,8 @@ public class RecepcionService {
             hayUnidades |= unidades > 0;
             completo &= unidades == linea.getCantidad();
             ProductoEntity producto = linea.getProducto();
+            exigir(producto.isActivo(),
+                    "No se puede recibir mercancía de un producto desactivado: " + producto.getCodigo());
             if (unidades > 0 && producto.isPendienteCatalogo()) {
                 exigir(producto.getQrVinculado() != null && !producto.getQrVinculado().isBlank(),
                         "El producto nuevo " + producto.getCodigo() + " debe tener QR antes de recibirlo");

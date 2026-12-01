@@ -43,6 +43,14 @@ public class ProductoEntity {
     @Column(name = "pendiente_catalogo", nullable = false)
     private boolean pendienteCatalogo = true;
 
+    /**
+     * NULL is interpreted as active for records created before step 8.
+     * Keep nullable during the local ddl-auto=update transition: existing MySQL rows
+     * must remain visible and cannot silently default to inactive.
+     */
+    @Column(name = "activo")
+    private Boolean activo = Boolean.TRUE;
+
     @NotNull
     @Column(name = "sucursal_registro_id", nullable = false)
     private Long sucursalRegistroId;
@@ -66,6 +74,7 @@ public class ProductoEntity {
     public int getMinimo() { return minimo; }
     public String getQrVinculado() { return qrVinculado; }
     public boolean isPendienteCatalogo() { return pendienteCatalogo; }
+    public boolean isActivo() { return !Boolean.FALSE.equals(activo); }
     public Long getSucursalRegistroId() { return sucursalRegistroId; }
 
     public void setNombre(String nombre) { this.nombre = nombre; }
@@ -73,4 +82,5 @@ public class ProductoEntity {
     public void setMinimo(int minimo) { this.minimo = minimo; }
     public void setQrVinculado(String qrVinculado) { this.qrVinculado = qrVinculado; }
     public void setPendienteCatalogo(boolean pendienteCatalogo) { this.pendienteCatalogo = pendienteCatalogo; }
+    public void setActivo(boolean activo) { this.activo = activo; }
 }
