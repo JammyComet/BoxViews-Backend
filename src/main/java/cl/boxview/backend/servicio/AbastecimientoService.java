@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
 /**
  * Etapa 4: reglas transaccionales de creación, cotización y evaluación.
  * Todavía NO activa productos, programa entregas ni altera existencias.
- * El controlador REST y la autenticación llegarán en etapas posteriores.
+ * En el paso 5 hay controlador HTTP local de demostración; falta autenticación real.
  */
 @Service
 public class AbastecimientoService {
@@ -56,16 +56,16 @@ public class AbastecimientoService {
                 "Selecciona una sucursal válida");
         exigir(datos.bodegaId() != null && datos.bodegaId() > 0,
                 "Selecciona una bodega válida");
-        exigir(datos.sucursalId().equals(actor.sucursalId()),
+        exigirPermiso(datos.sucursalId().equals(actor.sucursalId()),
                 "No puedes solicitar para otra sucursal");
         exigir(datos.origen() != null, "Indica el origen de la solicitud");
         if (datos.origen() == OrigenSolicitud.BODEGA) {
-            exigir(actor.rol() == RolOperativo.JEFE_BODEGA,
+            exigirPermiso(actor.rol() == RolOperativo.JEFE_BODEGA,
                     "Solo Jefatura de Bodega puede crear solicitudes de Bodega");
             exigir(datos.proveedorCotizado() == null || datos.proveedorCotizado().isBlank(),
                     "Bodega no puede registrar proveedor ni precios");
         } else {
-            exigir(actor.rol() == RolOperativo.ADMIN_SUCURSAL,
+            exigirPermiso(actor.rol() == RolOperativo.ADMIN_SUCURSAL,
                     "Solo Administración puede crear solicitudes cotizadas");
         }
         String motivo = texto(datos.motivo(), "motivo", 5, 300);
@@ -116,11 +116,11 @@ public class AbastecimientoService {
     @Transactional
     public SolicitudAbastecimiento cotizar(Long solicitudId, CotizarSolicitudRequest datos,
                                            ActorAutorizado actor) {
-        exigir(actor != null && actor.rol() == RolOperativo.ADMIN_SUCURSAL,
+        exigirPermiso(actor != null && actor.rol() == RolOperativo.ADMIN_SUCURSAL,
                 "La cotización requiere Administración");
         exigir(datos != null, "La cotización es obligatoria");
         SolicitudEntity solicitud = obtener(solicitudId);
-        exigir(solicitud.getSucursalId().equals(actor.sucursalId()),
+        exigirPermiso(solicitud.getSucursalId().equals(actor.sucursalId()),
                 "No tienes permiso sobre esta sucursal");
         exigir(solicitud.getOrigen() == OrigenSolicitud.BODEGA
                         && solicitud.getEstado() == EstadoSolicitud.PENDIENTE_ADMIN,
@@ -152,7 +152,7 @@ public class AbastecimientoService {
     @Transactional
     public SolicitudAbastecimiento decidir(Long solicitudId, DecisionGerenciaRequest datos,
                                            ActorAutorizado actor) {
-        exigir(actor != null && actor.rol() == RolOperativo.GERENCIA,
+        exigirPermiso(actor != null && actor.rol() == RolOperativo.GERENCIA,
                 "Solo Gerencia puede aprobar o rechazar");
         exigir(datos != null && datos.decision() != null, "Indica una decisión válida");
         SolicitudEntity solicitud = obtener(solicitudId);
@@ -173,7 +173,7 @@ public class AbastecimientoService {
     public SolicitudAbastecimiento consultar(Long solicitudId, ActorAutorizado actor) {
         exigir(actor != null, "Falta identidad autenticada");
         SolicitudEntity solicitud = obtener(solicitudId);
-        exigir(actor.rol() == RolOperativo.GERENCIA
+        exigirPermiso(actor.rol() == RolOperativo.GERENCIA
                         || solicitud.getSucursalId().equals(actor.sucursalId()),
                 "No puedes consultar solicitudes de otra sucursal");
         return convertir(solicitud);
@@ -183,14 +183,14 @@ public class AbastecimientoService {
     public List<SolicitudAbastecimiento> listarSucursal(Long sucursalId, ActorAutorizado actor) {
         exigir(actor != null, "Falta identidad autenticada");
         exigir(sucursalId != null && sucursalId > 0, "Sucursal no válida");
-        exigir(actor.rol() == RolOperativo.GERENCIA || sucursalId.equals(actor.sucursalId()),
+        exigirPermiso(actor.rol() == RolOperativo.GERENCIA || sucursalId.equals(actor.sucursalId()),
                 "No puedes consultar otra sucursal");
         return solicitudes.findBySucursalIdOrderByIdDesc(sucursalId).stream().map(AbastecimientoService::convertir).toList();
     }
 
     @Transactional(readOnly = true)
     public List<SolicitudAbastecimiento> pendientesGerencia(ActorAutorizado actor) {
-        exigir(actor != null && actor.rol() == RolOperativo.GERENCIA,
+        exigirPermiso(actor != null && actor.rol() == RolOperativo.GERENCIA,
                 "Solo Gerencia puede consultar esta bandeja");
         return solicitudes.findByEstadoOrderByIdDesc(EstadoSolicitud.EN_GERENCIA)
                 .stream().map(AbastecimientoService::convertir).toList();
@@ -198,7 +198,7 @@ public class AbastecimientoService {
 
     private ProductoEntity existenteActivo(Long id) {
         ProductoEntity producto = productos.findById(id)
-                .orElseThrow(() -> new ReglaNegocioException("Producto inexistente: " + id));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Producto inexistente: " + id));
         exigir(!producto.isPendienteCatalogo(),
                 "Un producto reservado no puede volver a solicitarse como existente");
         return producto;
@@ -242,7 +242,7 @@ public class AbastecimientoService {
     private SolicitudEntity obtener(Long solicitudId) {
         exigir(solicitudId != null && solicitudId > 0, "Identificador de solicitud inválido");
         return solicitudes.findById(solicitudId)
-                .orElseThrow(() -> new ReglaNegocioException("Solicitud no encontrada"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Solicitud no encontrada"));
     }
 
     private static SolicitudAbastecimiento convertir(SolicitudEntity entity) {
@@ -266,6 +266,10 @@ public class AbastecimientoService {
         String limpio = valor.strip();
         exigir(limpio.length() <= max, "La observación es demasiado larga");
         return limpio;
+    }
+
+    private static void exigirPermiso(boolean condicion, String mensaje) {
+        if (!condicion) throw new PermisoDenegadoException(mensaje);
     }
 
     private static void exigir(boolean condicion, String mensaje) {

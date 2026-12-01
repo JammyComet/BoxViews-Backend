@@ -4,7 +4,7 @@ import cl.boxview.backend.modelo.OrigenSolicitud;
 import java.util.List;
 
 /**
- * Datos que recibirá el futuro POST de abastecimiento.
+ * Datos recibidos por POST /api/solicitudes en el perfil local.
  * El ID del usuario y sus permisos NO se confiarán al cliente: se comprobarán
  * usando la identidad autenticada en el Service, cuando implementemos seguridad.
  */
