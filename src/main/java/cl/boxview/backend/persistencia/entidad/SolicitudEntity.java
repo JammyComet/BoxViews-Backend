@@ -18,6 +18,10 @@ import java.util.List;
         @Index(name = "idx_solicitud_estado", columnList = "estado")
 })
 public class SolicitudEntity {
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
