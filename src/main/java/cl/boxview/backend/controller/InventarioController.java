@@ -5,13 +5,11 @@ import cl.boxview.backend.dto.ProductoCatalogoResponse;
 import cl.boxview.backend.seguridad.ActorResolver;
 import cl.boxview.backend.servicio.RecepcionService;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /** Solo lectura en esta etapa; stock se modifica por recepción confirmada. */
 @RestController
-@Profile("local")
 public class InventarioController {
     private final RecepcionService servicio;
     private final ActorResolver actores;

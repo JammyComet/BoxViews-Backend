@@ -4,12 +4,10 @@ import cl.boxview.backend.dto.*;
 import cl.boxview.backend.seguridad.ActorResolver;
 import cl.boxview.backend.servicio.RecepcionService;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.*;
 
-/** APIs de demostración local: no usar cabeceras X-Demo en producción. */
+/** API de recepciones protegida por autenticación Spring Security. */
 @RestController
-@Profile("local")
 @RequestMapping("/api/solicitudes")
 public class RecepcionController {
     private final RecepcionService servicio;

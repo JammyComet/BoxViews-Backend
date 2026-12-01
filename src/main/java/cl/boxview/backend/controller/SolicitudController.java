@@ -7,7 +7,6 @@ import cl.boxview.backend.modelo.SolicitudAbastecimiento;
 import cl.boxview.backend.seguridad.ActorResolver;
 import cl.boxview.backend.servicio.AbastecimientoService;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,11 +15,10 @@ import java.util.List;
 
 /**
  * Etapa 5: HTTP para creación, cotización, decisión y consultas.
- * SOLO perfil local hasta implementar autenticación real en una etapa posterior.
- * No hay endpoints de recepción/stock ni borrado de solicitudes auditables.
+ * Acceso protegido por sesión autenticada y permisos de negocio.
+ * No se ofrece borrado de solicitudes auditables.
  */
 @RestController
-@Profile("local")
 @RequestMapping("/api/solicitudes")
 public class SolicitudController {
     private final AbastecimientoService servicio;

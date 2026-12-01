@@ -1,0 +1,35 @@
+package cl.boxview.backend.controller;
+
+import cl.boxview.backend.dto.LoginRequest;
+import cl.boxview.backend.dto.SesionResponse;
+import cl.boxview.backend.dto.UsuarioActualResponse;
+import cl.boxview.backend.seguridad.AutenticacionService;
+import cl.boxview.backend.seguridad.UsuarioSesion;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/auth")
+public class AutenticacionController {
+    private final AutenticacionService servicio;
+    public AutenticacionController(AutenticacionService servicio) {this.servicio=servicio;}
+
+    @PostMapping("/login")
+    public SesionResponse entrar(@Valid @RequestBody LoginRequest datos) {
+        return servicio.entrar(datos.correo(),datos.contrasena());
+    }
+
+    @GetMapping("/me")
+    public UsuarioActualResponse perfil(@AuthenticationPrincipal UsuarioSesion usuario) {
+        return new UsuarioActualResponse(usuario.usuarioId(),usuario.correo(),usuario.rol(),usuario.sucursalId());
+    }
+
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void salir(@AuthenticationPrincipal UsuarioSesion usuario,
+                      @RequestHeader("Authorization") String encabezado) {
+        servicio.cerrar(encabezado.substring(7).trim(),usuario.usuarioId());
+    }
+}

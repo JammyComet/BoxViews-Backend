@@ -1,0 +1,87 @@
+package cl.boxview.backend.controller;
+
+import cl.boxview.backend.persistencia.repositorio.SesionRepository;
+import cl.boxview.backend.persistencia.repositorio.UsuarioRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("local")
+@Transactional
+class AutenticacionControllerHttpTest {
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired SesionRepository sesiones;
+    @Autowired UsuarioRepository usuarios;
+
+    private String iniciar(String correo) throws Exception {
+        String cuerpo="{\"correo\":\""+correo+"\",\"contrasena\":\"DemoBoxView2026!\"}";
+        String respuesta=mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.tipo").value("Bearer"))
+            .andReturn().getResponse().getContentAsString();
+        return json.readTree(respuesta).get("token").asText();
+    }
+
+    @Test void loginDevuelveTokenYNoExponeHash() throws Exception {
+        String token=iniciar("admin.alameda@boxview.cl");
+        assertTrue(token.length()>30);
+        mvc.perform(get("/api/auth/me").header("Authorization","Bearer "+token))
+           .andExpect(status().isOk()).andExpect(jsonPath("$.rol").value("ADMIN_SUCURSAL"))
+           .andExpect(jsonPath("$.sucursalId").value(1));
+        assertEquals(1,sesiones.count());
+    }
+    @Test void passwordIncorrectaEs401() throws Exception {
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+           .content("{\"correo\":\"admin.alameda@boxview.cl\",\"contrasena\":\"mala\"}"))
+           .andExpect(status().isUnauthorized());
+    }
+    @Test void sinTokenNoPuedeConsultarSolicitudes() throws Exception {
+        mvc.perform(get("/api/solicitudes?sucursalId=1")).andExpect(status().isUnauthorized());
+    }
+    @Test void tokenFalsoNoAutentica() throws Exception {
+        mvc.perform(get("/api/solicitudes?sucursalId=1")
+           .header("Authorization","Bearer token-inventado"))
+           .andExpect(status().isUnauthorized());
+    }
+    @Test void cabecerasDemoSonIgnoradas() throws Exception {
+        mvc.perform(get("/api/solicitudes?sucursalId=1")
+           .header("X-Demo-Rol","GERENCIA").header("X-Demo-Usuario","30"))
+           .andExpect(status().isUnauthorized());
+    }
+    @Test void otroRolNoAprueba() throws Exception {
+        String token=iniciar("bodega@boxview.cl");
+        mvc.perform(get("/api/solicitudes/gerencia/pendientes")
+           .header("Authorization","Bearer "+token))
+           .andExpect(status().isForbidden());
+    }
+    @Test void otraSucursalNoPuedeConsultarInventario() throws Exception {
+        String token=iniciar("admin.providencia@boxview.cl");
+        mvc.perform(get("/api/sucursales/1/existencias")
+           .header("Authorization","Bearer "+token))
+           .andExpect(status().isForbidden());
+    }
+    @Test void logoutRevocaElToken() throws Exception {
+        String token=iniciar("admin.alameda@boxview.cl");
+        mvc.perform(post("/api/auth/logout").header("Authorization","Bearer "+token))
+           .andExpect(status().isNoContent());
+        mvc.perform(get("/api/auth/me").header("Authorization","Bearer "+token))
+           .andExpect(status().isUnauthorized());
+    }
+    @Test void claveAlmacenadaNoEsTextoPlano() {
+        var usuario=usuarios.findByCorreoIgnoreCase("admin.alameda@boxview.cl").orElseThrow();
+        assertNotEquals("DemoBoxView2026!",usuario.getClaveHash());
+        assertTrue(usuario.getClaveHash().startsWith("$2"));
+    }
+}

@@ -1,5 +1,6 @@
 package cl.boxview.backend.controller;
 
+import cl.boxview.backend.seguridad.AutenticacionService;
 import cl.boxview.backend.persistencia.repositorio.ExistenciaRepository;
 import cl.boxview.backend.persistencia.repositorio.ProductoRepository;
 import cl.boxview.backend.persistencia.repositorio.RecepcionRepository;
@@ -30,27 +31,26 @@ class RecepcionControllerHttpTest {
     @Autowired ProductoRepository productos;
     @Autowired ExistenciaRepository existencias;
     @Autowired RecepcionRepository recepciones;
+    @Autowired AutenticacionService autenticacion;
+    private final java.util.Map<String,String> tokens=new java.util.HashMap<>();
+    private MockHttpServletRequestBuilder conToken(MockHttpServletRequestBuilder req, String correo) {
+        String token=tokens.computeIfAbsent(correo,c -> autenticacion.entrar(c,"DemoBoxView2026!").token());
+        return req.header("Authorization","Bearer "+token);
+    }
 
     private static final String SOL = "/api/solicitudes";
 
     private MockHttpServletRequestBuilder admin(MockHttpServletRequestBuilder req) {
-        return req.header("X-Demo-Usuario", "20")
-                .header("X-Demo-Rol", "ADMIN_SUCURSAL")
-                .header("X-Demo-Sucursal", "1");
+        return conToken(req,"admin.alameda@boxview.cl");
     }
     private MockHttpServletRequestBuilder jefe(MockHttpServletRequestBuilder req) {
-        return req.header("X-Demo-Usuario", "10")
-                .header("X-Demo-Rol", "JEFE_BODEGA")
-                .header("X-Demo-Sucursal", "1");
+        return conToken(req,"jefe.bodega@boxview.cl");
     }
     private MockHttpServletRequestBuilder operador(MockHttpServletRequestBuilder req) {
-        return req.header("X-Demo-Usuario", "11")
-                .header("X-Demo-Rol", "OPERADOR_BODEGA")
-                .header("X-Demo-Sucursal", "1");
+        return conToken(req,"bodega@boxview.cl");
     }
     private MockHttpServletRequestBuilder gerencia(MockHttpServletRequestBuilder req) {
-        return req.header("X-Demo-Usuario", "30")
-                .header("X-Demo-Rol", "GERENCIA");
+        return conToken(req,"gerencia@boxview.cl");
     }
     private JsonNode ejecutar(MockHttpServletRequestBuilder req, int status) throws Exception {
         return json.readTree(mvc.perform(req).andExpect(status().is(status))
@@ -243,14 +243,10 @@ class RecepcionControllerHttpTest {
         JsonNode nuevo = crear("Polera sucursal J", 6);
         Long id = nuevo.get("id").asLong();
         aprobar(id); programar(id);
-        mvc.perform(post(SOL + "/" + id + "/llegada")
-                .header("X-Demo-Usuario", "12").header("X-Demo-Rol", "OPERADOR_BODEGA")
-                .header("X-Demo-Sucursal", "2")
+        mvc.perform(conToken(post(SOL + "/" + id + "/llegada"),"bodega.providencia@boxview.cl")
                 .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(get("/api/sucursales/2/existencias")
-                .header("X-Demo-Usuario", "20").header("X-Demo-Rol", "ADMIN_SUCURSAL")
-                .header("X-Demo-Sucursal", "1"))
+        mvc.perform(admin(get("/api/sucursales/2/existencias")))
                 .andExpect(status().isForbidden());
         assertEquals(0, recepciones.count());
     }

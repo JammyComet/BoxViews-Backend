@@ -1,5 +1,6 @@
 package cl.boxview.backend.controller;
 
+import cl.boxview.backend.seguridad.AutenticacionService;
 import cl.boxview.backend.persistencia.repositorio.ExistenciaRepository;
 import cl.boxview.backend.persistencia.repositorio.ProductoRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -18,7 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
- * API HTTP real con H2 en memoria; la identidad X-Demo-* solo se habilita en perfil local.
+ * API HTTP con H2 en memoria y Bearer autenticado mediante usuarios locales de prueba.
  * En tests no requiere Docker ni servidor externo.
  */
 @SpringBootTest
@@ -30,6 +31,13 @@ class SolicitudControllerHttpTest {
     @Autowired ObjectMapper json;
     @Autowired ProductoRepository productos;
     @Autowired ExistenciaRepository existencias;
+    @Autowired AutenticacionService autenticacion;
+    private final java.util.Map<String,String> tokens=new java.util.HashMap<>();
+    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder conToken(
+       org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder req,String correo) {
+        String token=tokens.computeIfAbsent(correo,c -> autenticacion.entrar(c,"DemoBoxView2026!").token());
+        return req.header("Authorization","Bearer "+token);
+    }
 
     private static final String URL = "/api/solicitudes";
     private static final String DESDE_ADMIN = """
@@ -49,17 +57,15 @@ class SolicitudControllerHttpTest {
 
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder comoAdmin(
             org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder req) {
-        return req.header("X-Demo-Usuario", "20").header("X-Demo-Rol", "ADMIN_SUCURSAL")
-                .header("X-Demo-Sucursal", "1");
+        return conToken(req,"admin.alameda@boxview.cl");
     }
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder comoBodega(
             org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder req) {
-        return req.header("X-Demo-Usuario", "10").header("X-Demo-Rol", "JEFE_BODEGA")
-                .header("X-Demo-Sucursal", "1");
+        return conToken(req,"jefe.bodega@boxview.cl");
     }
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder comoGerencia(
             org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder req) {
-        return req.header("X-Demo-Usuario", "30").header("X-Demo-Rol", "GERENCIA");
+        return conToken(req,"gerencia@boxview.cl");
     }
     private Long crearAdmin() throws Exception {
         String cuerpo = mvc.perform(comoAdmin(post(URL).contentType(MediaType.APPLICATION_JSON)
@@ -123,9 +129,7 @@ class SolicitudControllerHttpTest {
         Long id = crearAdmin();
         mvc.perform(comoAdmin(get(URL + "/" + id)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id.intValue()));
-        mvc.perform(get(URL + "/" + id).header("X-Demo-Usuario", "21")
-                .header("X-Demo-Rol", "ADMIN_SUCURSAL")
-                .header("X-Demo-Sucursal", "2"))
+        mvc.perform(conToken(get(URL + "/" + id),"admin.providencia@boxview.cl"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.codigo").value("ACCESO_DENEGADO"));
     }
@@ -157,10 +161,12 @@ class SolicitudControllerHttpTest {
     }
 
     @Test
-    void bloqueaConexionNoLocalAunqueProveaCabecerasDeDemo() throws Exception {
-        mvc.perform(comoAdmin(get(URL + "?sucursalId=1"))
-                .with(request -> {request.setRemoteAddr("203.0.113.42"); return request;}))
-                .andExpect(status().isForbidden());
+    void cabecerasFalsasNoOtorganIdentidad() throws Exception {
+        mvc.perform(get(URL + "?sucursalId=1")
+                .header("X-Demo-Usuario","20")
+                .header("X-Demo-Rol","ADMIN_SUCURSAL")
+                .header("X-Demo-Sucursal","1"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
