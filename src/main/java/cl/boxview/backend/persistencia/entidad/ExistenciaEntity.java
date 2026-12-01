@@ -14,6 +14,10 @@ import jakarta.validation.constraints.NotNull;
         @Index(name = "idx_existencia_sucursal", columnList = "sucursal_id")
 })
 public class ExistenciaEntity {
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

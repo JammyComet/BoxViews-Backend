@@ -1,119 +1,112 @@
-# BoxView Backend — paso 5: API REST local de abastecimiento
+# BoxView Backend — paso 6: llegada, QR y recepción
 
-Proyecto **acumulativo** con **Java 21 + Spring Boot 3.5.16 + Maven**, MySQL 8.4 y Docker Compose. Conserva los pasos 1–4. **Este paso incorpora los endpoints HTTP del proceso de abastecimiento**, no la conexión con Android ni la autenticación de usuarios.
+Proyecto acumulativo de **Java 21 + Spring Boot 3.5.16 + Maven**, MySQL 8.4 y Docker Compose. Incluye todo lo implementado y probado en los pasos 1–5. Esta etapa añade el proceso posterior a la aprobación: **programación de entrega, llegada física, vinculación QR, confirmación de cantidades, catálogo activo y existencias por bodega**.
 
-## Qué se agregó en el paso 5
+## Qué hace esta etapa
 
-- `SolicitudController`: seis rutas HTTP (`POST`, `GET`, `PUT`) que llaman al `AbastecimientoService` probado en el paso 4.
-- `ActorResolver` y `ActorLocalDemoResolver`: para practicar llamadas con identidades **ficticias** solo desde la misma computadora, bajo el perfil `local`.
-- `ApiErrorHandler`: errores JSON con `codigo`, `mensaje`, `estado`, `ruta` y `fecha`.
-- `PermisoDenegadoException` y `RecursoNoEncontradoException`: permiten responder **403** y **404** sin confundirlos con reglas de negocio (**422**).
-- `SolicitudControllerHttpTest`: **10 pruebas HTTP** usando `MockMvc` y H2 en memoria. Esperamos **33 pruebas** acumuladas (las 23 anteriores más 10 nuevas).
+- **Administración** programa una entrega únicamente si Gerencia ya la aprobó. La programación no crea stock.
+- **Operador de Bodega** (o Jefe) registra la llegada de la mercancía. La llegada tampoco crea stock.
+- **Jefe de Bodega** vincula un QR único a cada producto nuevo pendiente, después de su llegada física.
+- **Jefe de Bodega** confirma las cantidades realmente recibidas. El backend rechaza cantidades negativas, mayores a las solicitadas, líneas omitidas, confirmaciones sin unidades y productos nuevos sin QR.
+- Al confirmar, se acredita stock en **la bodega y sucursal de la solicitud**, nunca automáticamente en Tienda. Un producto nuevo se activa en catálogo solo si tuvo **cantidad recibida mayor a cero** y QR vinculado.
+- Cantidad total recibida = `RECIBIDA`; cantidad parcial = `CON_DIFERENCIA`. No se permite confirmar dos veces una recepción.
+- Las recepciones y cantidades quedan registradas en tablas propias. Se añadió versión optimista para gestionar modificaciones concurrentes sobre un saldo.
+- `GET /api/catalogo` muestra solo productos activos; `GET /api/sucursales/{id}/existencias` muestra saldos físicos separados por ubicación.
 
-### Seguridad: MUY IMPORTANTE
+El backend **todavía no tiene autenticación real**, no está conectado a Android y no tiene todo el CRUD del sistema (usuarios, catálogo editable, traslados a tienda, etc.). Los endpoints de negocio se habilitan **solo con perfil `local`** y cabeceras `X-Demo-*` manipulables, limitados a `127.0.0.1`. **Jamás desplegar el perfil `local` en Internet.** La seguridad definitiva llegará antes de conectar Retrofit.
 
-**NO hay autenticación real todavía.** Las cabeceras `X-Demo-*` son simulaciones manipulables por cualquier proceso en el equipo. Por eso **todas las rutas del Controller están deshabilitadas salvo que actives expresamente el perfil `local`**, `application-local.properties` obliga al servidor a escuchar únicamente en `127.0.0.1` y el resolver rechaza direcciones remotas. **Nunca publicar ni desplegar el perfil `local`.** Más adelante reemplazaremos este resolver por una sesión verificada con Spring Security, roles y sucursales reales, antes de integrar Retrofit o exponer el servicio en Internet. El endpoint público `GET /api/estado` se mantiene.
+## 1. Preparación
 
-## 1. Preparar el proyecto
-
-Copia el contenido del ZIP sobre la carpeta `boxview-backend` del repositorio de los pasos anteriores. No borres la carpeta `.git` ni ejecutes otra vez `git init`.
-
-En Docker Desktop, desde la carpeta que contiene `pom.xml`:
+Copia los archivos de este ZIP sobre **el repositorio Git existente** `boxview-backend`, sin borrar `.git`. No vuelvas a ejecutar `git init`. Detén el backend anterior antes de arrancar esta versión.
 
 ```powershell
 docker compose up -d mysql
 docker compose ps
-```
-
-El servicio `mysql` debe mostrar `healthy`; MySQL escucha en **localhost:3307**.
-
-## 2. Ejecutar el backend con rutas de prueba
-
-Para **habilitar las rutas de abastecimiento en la PC local**, detén la instancia de Spring Boot que ya tenías y ejecuta desde la terminal de IntelliJ:
-
-```powershell
 mvn spring-boot:run "-Dspring-boot.run.profiles=local"
 ```
 
-Alternativa desde IntelliJ: en **Run → Edit Configurations**, añade `-Dspring.profiles.active=local` a **VM options** de `BoxViewBackendApplication`; luego ejecuta `main()`.
+MySQL escucha en `localhost:3307` y el backend, en `http://localhost:8080`. Prueba el estado en <http://localhost:8080/api/estado>.
 
-Abre <http://localhost:8080/api/estado> y comprueba `{"estado":"OK", ...}`.
+## 2. Nuevas rutas HTTP (perfil local)
 
-> Si ejecutas el backend sin perfil `local`, `/api/solicitudes` devolverá 404 a propósito. Es una barrera temporal hasta contar con autenticación real.
+| Método | Ruta | Rol de demostración |
+|---|---|---|
+| `PUT` | `/api/solicitudes/{id}/programacion` | `ADMIN_SUCURSAL` |
+| `POST` | `/api/solicitudes/{id}/llegada` | `OPERADOR_BODEGA` o `JEFE_BODEGA` |
+| `PUT` | `/api/solicitudes/{id}/productos/{productoId}/qr` | `JEFE_BODEGA` |
+| `POST` | `/api/solicitudes/{id}/recepcion` | `JEFE_BODEGA` |
+| `GET` | `/api/solicitudes/{id}/recepcion` | Personal autorizado de sucursal o Gerencia |
+| `GET` | `/api/catalogo` | Identidad local simulada |
+| `GET` | `/api/sucursales/{sucursalId}/existencias` | Personal de la sucursal o Gerencia |
 
-## 3. Endpoints disponibles en el perfil local
+**Se conservan los seis endpoints anteriores** de creación, cotización, revisión y consultas.
 
-| Método | Ruta | Qué hace | Quién puede usarla (demostración local) |
-|---|---|---|---|
-| `POST` | `/api/solicitudes` | Crear desde Bodega (`PENDIENTE_ADMIN`) o Administración (`EN_GERENCIA`) | JEFE_BODEGA, ADMIN_SUCURSAL |
-| `GET` | `/api/solicitudes?sucursalId=1` | Consultar solicitudes de una sucursal | Personal de la sucursal, Gerencia |
-| `GET` | `/api/solicitudes/{id}` | Consultar detalles de la solicitud | Personal de la sucursal, Gerencia |
-| `GET` | `/api/solicitudes/gerencia/pendientes` | Consultar bandeja de revisión | GERENCIA |
-| `PUT` | `/api/solicitudes/{id}/cotizacion` | Cotizar una solicitud nacida en Bodega | ADMIN_SUCURSAL |
-| `PUT` | `/api/solicitudes/{id}/decision` | Aprobar o rechazar una solicitud cotizada | GERENCIA |
+## 3. Ejemplo completo en PowerShell 5.1
 
-El Service controla estados y sucursales. Los productos nuevos reciben un código ROP reservado, siguen **pendientes de catálogo** y no aumentan existencias. Las solicitudes rechazadas no se eliminan para conservar trazabilidad. En este paso NO se implementan entrega programada, recepción, QR, movimientos de stock, registro/login, ni CRUD completo de productos.
-
-## 4. Probar una compra de Administración desde PowerShell
-
-En una **segunda terminal PowerShell**, con el servidor arrancado en modo `local`:
+Abre **otra terminal** mientras Spring Boot permanece ejecutándose con `local`. Usa un nombre de producto diferente si repites la prueba.
 
 ```powershell
+$base = "http://localhost:8080/api/solicitudes"
 $admin = @{ "X-Demo-Usuario"="20"; "X-Demo-Rol"="ADMIN_SUCURSAL"; "X-Demo-Sucursal"="1" }
 $gerencia = @{ "X-Demo-Usuario"="30"; "X-Demo-Rol"="GERENCIA" }
+$operador = @{ "X-Demo-Usuario"="11"; "X-Demo-Rol"="OPERADOR_BODEGA"; "X-Demo-Sucursal"="1" }
+$jefe = @{ "X-Demo-Usuario"="10"; "X-Demo-Rol"="JEFE_BODEGA"; "X-Demo-Sucursal"="1" }
+$nombre = "Polera Demo Paso6 $(Get-Random)"
 
 $datos = @{
-    sucursalId = 1
-    bodegaId = 1
-    origen = "ADMINISTRACION"
-    motivo = "Incorporar nuevas poleras para la sucursal"
-    proveedorCotizado = "Textil Central"
-    lineas = @(@{
-        productoId = $null
-        nuevoProducto = @{ nombre="Polera Demo Nueva"; categoria="Poleras"; minimo=5 }
-        cantidad = 30
-        precioUnitarioCotizado = 9990
-    })
+  sucursalId=1; bodegaId=1; origen="ADMINISTRACION"
+  motivo="Reponer mercaderia de la sucursal"
+  proveedorCotizado="Textil Central"
+  lineas=@(@{nuevoProducto=@{nombre=$nombre; categoria="Poleras"; minimo=2}; cantidad=5; precioUnitarioCotizado=9990})
 } | ConvertTo-Json -Depth 8
 
-$nueva = Invoke-RestMethod -Method Post -Uri "http://localhost:8080/api/solicitudes" `
-    -Headers $admin -ContentType "application/json; charset=utf-8" -Body $datos
-$nueva | ConvertTo-Json -Depth 8
+$nueva = Invoke-RestMethod -Method Post -Uri $base -Headers $admin -ContentType "application/json" -Body $datos
+$id = $nueva.id
+$lineaId = $nueva.lineas[0].id
+$productoId = $nueva.lineas[0].productoId
 
-Invoke-RestMethod -Uri "http://localhost:8080/api/solicitudes/gerencia/pendientes" -Headers $gerencia
+# Gerencia aprueba; todavía no hay stock
+Invoke-RestMethod -Method Put -Uri "$base/$id/decision" -Headers $gerencia -ContentType "application/json" -Body '{"decision":"APROBAR","observacion":"Compra autorizada"}'
 
-$decision = '{"decision":"APROBAR","observacion":"Compra aprobada en prueba local"}'
-Invoke-RestMethod -Method Put -Uri "http://localhost:8080/api/solicitudes/$($nueva.id)/decision" `
-    -Headers $gerencia -ContentType "application/json" -Body $decision
+# Administración programa la entrega
+Invoke-RestMethod -Method Put -Uri "$base/$id/programacion" -Headers $admin -ContentType "application/json" -Body '{"entregaCajaId":777}'
+
+# Operador registra llegada física: sigue sin haber stock
+Invoke-RestMethod -Method Post -Uri "$base/$id/llegada" -Headers $operador -ContentType "application/json" -Body '{"observacion":"Llegada registrada"}'
+
+# Jefe de Bodega vincula QR único
+$qr = "QR-DEMO-$(Get-Random)"
+$qrJson = @{qr=$qr} | ConvertTo-Json
+Invoke-RestMethod -Method Put -Uri "$base/$id/productos/$productoId/qr" -Headers $jefe -ContentType "application/json" -Body $qrJson
+
+# Jefe confirma 5 unidades físicas
+$recepcion = @{ lineas=@(@{lineaId=$lineaId; cantidadRecibida=5}); observacion="Recibidas sin diferencia" } | ConvertTo-Json -Depth 5
+Invoke-RestMethod -Method Post -Uri "$base/$id/recepcion" -Headers $jefe -ContentType "application/json" -Body $recepcion
+
+# Revisa ficha activada y saldo de Bodega
+Invoke-RestMethod -Uri "http://localhost:8080/api/catalogo" -Headers $admin
+Invoke-RestMethod -Uri "http://localhost:8080/api/sucursales/1/existencias" -Headers $admin
 ```
 
-**Atención:** si repites exactamente el mismo POST con el mismo nombre de producto, el Service puede devolver `422` porque ya está reservado en la base de datos. Usa otro nombre, por ejemplo `Polera Demo Nueva 2`, para una segunda solicitud. **No borres el volumen Docker** para solucionar ese caso: contiene datos persistentes.
+Deberías ver `RECIBIDA`, producto activo en catálogo y saldo **5 unidades** en `BODEGA` de sucursal 1. Si repites `POST /recepcion` con el mismo ID, deberá rechazarse y **no volver a sumar stock**. Si recibes solo 3 de 5, deberá resultar `CON_DIFERENCIA` y stock 3.
 
-Para una solicitud de Bodega, usa el rol `JEFE_BODEGA`, origen `BODEGA` y deja proveedor y precio en `null`; Administración cotiza posteriormente con las IDs de las líneas devueltas por `POST`.
-
-## 5. Tests y commit
+## 4. Pruebas y sexto commit
 
 ```powershell
 mvn clean test
 ```
 
-Esperamos **33 pruebas** en total, `Failures: 0`, `Errors: 0` y `BUILD SUCCESS`. No necesitas MySQL para correr los tests, que emplean H2.
-
-Desde **tu repositorio original con historial Git**:
+Los tests utilizan **H2 en memoria** y no requieren Docker. Esta etapa añade **14 pruebas HTTP de recepción** a las **33 anteriores**: el proyecto contiene **47 pruebas** en total. No consideres la etapa cerrada hasta ver `BUILD SUCCESS` en IntelliJ.
 
 ```powershell
 git status
 git add src README.md
-git commit -m "feat: exponer endpoints REST locales de abastecimiento"
+git commit -m "feat: registrar llegadas QR y recepciones con stock por bodega"
 git push
 ```
 
-**No publiques el perfil local**, las credenciales de MySQL de desarrollo ni ficheros `.env` reales. Los encabezados demostrativos no se deben usar en la app Android.
+`compose.yaml` y `pom.xml` no requieren cambios en este paso. **Nunca subas `.env` reales, credenciales personales ni bases de datos locales al repositorio público.**
 
-## Próximos pasos
+## Siguientes etapas
 
-1. Seguridad/autenticación real, identidad y permisos de sucursal.
-2. Gestión de catálogo/productos y CRUD adecuado a las reglas de negocio.
-3. Entrega programada, recepción, QR y stock físico por ubicación.
-4. Integración desde Android mediante Retrofit con sincronización y manejo de errores.
-5. Backend en Docker completo, pruebas adicionales y despliegue seguro.
+Seguridad real (usuarios, roles, sesiones y sucursales), CRUD de catálogo y otras operaciones necesarias, sincronización Android con Retrofit, pruebas integradas con MySQL, Dockerización del backend y preparación de la defensa.
