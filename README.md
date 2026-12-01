@@ -1,68 +1,65 @@
-# BoxView Backend — paso 1
+# BoxView Backend — paso 2: modelos y DTO
 
-Backend independiente para **BoxView**: **Java 21 + Spring Boot 3.5.16 + Maven**.
-Esta es la **primera entrega incremental**, no el backend terminado.
+Backend independiente de Android. **Java 21 + Spring Boot 3.5.16 + Maven**.
+Esta entrega incluye **todo el paso 1** y agrega solo la representación de los datos
+para el abastecimiento. No crea todavía una API de compras ni una base de datos.
 
-## Lo que funciona en el paso 1
+## Ya funciona
 
-- Arranque de Spring Boot.
-- Controlador HTTP `EstadoController`.
-- `GET /api/estado` devuelve `{"aplicacion":"BoxView Backend","estado":"OK"}`.
-- Una prueba del controlador (`EstadoControllerTest`).
+- `GET /api/estado` — devuelve `{"aplicacion":"BoxView Backend","estado":"OK"}`.
+- Prueba del controlador de estado.
+- **Modelos Java**: `Producto`, `SolicitudAbastecimiento`, `LineaSolicitud`,
+  `OrigenSolicitud`, `EstadoSolicitud`.
+- **DTO de entrada** (estructuras para futuros endpoints):
+  `CrearSolicitudRequest`, `LineaSolicitudRequest`, `NuevoProductoRequest`.
+- Pruebas JUnit de modelos y transformación a JSON.
 
-**Aún no hay** solicitudes, `Service`, `Repository`, MySQL, Docker, Retrofit ni despliegue.
-Es intencional: agregaremos y probaremos cada capa en su propio commit.
+## Mismos conceptos de BoxView Android
 
-## Ejecutar en IntelliJ IDEA
+- **Origen BODEGA**: crea una solicitud sin precio; Administración después informa
+  proveedor/precio y la remite a Gerencia.
+- **Origen ADMINISTRACION**: puede solicitar un producto existente o nuevo y
+  añadir proveedor y precio unitario en el mismo formulario; pasa a Gerencia.
+- Estados: `PENDIENTE_ADMIN` → `EN_GERENCIA` → `APROBADA` / `RECHAZADA`;
+  si se aprueba, `ENTREGA_PROGRAMADA` → `RECIBIDA` / `CON_DIFERENCIA`.
+- Producto nuevo: se reserva el **código ROP**, pero `pendienteCatalogo=true`
+  hasta vincular un **QR distinto del código ROP** y confirmar recepción física.
+- Las sucursales conservan sus identificadores; **no** se comparte stock entre sucursales.
+- Todos los precios de compra son enteros en **pesos chilenos (CLP)**.
 
-1. Instalar/configurar **JDK 21**.
-2. Abrir la carpeta `boxview-backend` como proyecto **Maven** (la carpeta que contiene `pom.xml`).
-3. Esperar a que Maven descargue las dependencias.
-4. Ejecutar el `main` de `BoxViewBackendApplication.java`.
-5. Abrir: http://localhost:8080/api/estado
+**Importante:** estos modelos **no son entidades JPA todavía**. En el paso 3 agregaremos
+persistencia, entidades JPA, Repository, MySQL y Docker Compose. No hemos
+implementado validaciones finales de roles/negocio ni autenticación: esos campos
+NO se deben confiar al usuario sin controles en el Service y seguridad.
 
-Alternativa desde terminal con Maven instalado:
+## Abrir y probar
+
+1. Abrir la carpeta `boxview-backend` (la que contiene `pom.xml`) en IntelliJ IDEA.
+2. Usar JDK 21 y esperar la sincronización de Maven.
+3. Ejecutar `BoxViewBackendApplication`.
+4. Probar http://localhost:8080/api/estado (debe seguir devolviendo `OK`).
+5. Ejecutar todas las pruebas JUnit, o en terminal: `mvn test`.
+
+## Segundo commit sugerido
+
+**Si ya subiste el paso 1 a GitHub, NO hagas `git init` otra vez ni elimines la carpeta `.git`.**
+Descomprime este ZIP en otra carpeta. Copia el contenido de su `boxview-backend/`
+sobre tu proyecto original (combinando carpetas y sustituyendo el README cuando
+pregunte). El ZIP no contiene `.git`; tu historial local debe permanecer intacto.
+
+En la terminal de IntelliJ, dentro de tu repositorio existente:
 
 ```powershell
-mvn spring-boot:run
+git status
+git add README.md src/main/java/cl/boxview/backend/modelo src/main/java/cl/boxview/backend/dto src/test/java/cl/boxview/backend/modelo
+git commit -m "feat: agregar modelos y DTO de abastecimiento"
+git push
 ```
 
-Para las pruebas:
+Verifica que `pom.xml`, `EstadoController` y el endpoint `/api/estado` permanezcan iguales.
 
-```powershell
-mvn test
-```
+## Todavía pendiente
 
-## Primer commit sugerido
-
-Desde la carpeta `boxview-backend`:
-
-```powershell
-git init
-git add .
-git commit -m "feat: iniciar backend Spring Boot y controlador de estado"
-git branch -M main
-```
-
-Crear **un repositorio vacío** en GitHub con nombre `boxview-backend`.
-Para publicarlo, sustituir `TU_USUARIO` por el usuario real:
-
-```powershell
-git remote add origin https://github.com/TU_USUARIO/boxview-backend.git
-git push -u origin main
-```
-
-**Importante:** es independiente del proyecto Android, que sigue en su propio repositorio.
-Enlazar los dos repositorios en sus respectivos README para cumplir la entrega.
-No subir `target/`, `.env`, contraseñas reales ni llaves privadas.
-
-## Próximas etapas (no implementadas aquí)
-
-2. Entidades y DTO del flujo de solicitudes de abastecimiento.
-3. Persistencia remota: MySQL + JPA/Repository, con Docker Compose.
-4. Service y reglas de negocio: origen Bodega o Administración, sucursal, precio, aprobación de Gerencia, recepción y QR.
-5. Controller CRUD de solicitudes conectado a Service.
-6. Pruebas y seguridad; luego conexión Android con Retrofit.
-7. API pública externa, integración completa, firma APK y documentación final.
-
-La plataforma de despliegue (por ejemplo Render) se evaluará al final.
+Paso 3: entidades JPA, Repository, MySQL y Docker Compose. Después: Service,
+Controller CRUD real, pruebas completas, seguridad, Retrofit Android, API externa
+pública, APK firmado y documentación de entrega.
