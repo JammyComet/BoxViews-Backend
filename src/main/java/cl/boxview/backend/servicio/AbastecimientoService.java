@@ -25,11 +25,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/**
- * Etapa 4: reglas transaccionales de creación, cotización y evaluación.
- * Todavía NO activa productos, programa entregas ni altera existencias.
- * En el paso 5 hay controlador HTTP local de demostración; falta autenticación real.
- */
+/** Creación, cotización y evaluación transaccional de solicitudes de abastecimiento. */
 @Service
 public class AbastecimientoService {
     private static final int CANTIDAD_MAXIMA = 100_000;
@@ -180,12 +176,25 @@ public class AbastecimientoService {
     }
 
     @Transactional(readOnly = true)
+    public List<cl.boxview.backend.dto.ProductoSolicitudResponse> productosSolicitud(Long id, ActorAutorizado actor) {
+        SolicitudAbastecimiento s = consultar(id, actor);
+        return s.lineas().stream().map(l -> productos.findById(l.productoId()).orElseThrow())
+            .map(p -> new cl.boxview.backend.dto.ProductoSolicitudResponse(p.getId(), p.getCodigo(), p.getNombre(), p.getCategoria(), p.getMinimo(), p.getQrVinculado(), p.isPendienteCatalogo())).toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<SolicitudAbastecimiento> listarSucursal(Long sucursalId, ActorAutorizado actor) {
         exigir(actor != null, "Falta identidad autenticada");
         exigir(sucursalId != null && sucursalId > 0, "Sucursal no válida");
         exigirPermiso(actor.rol() == RolOperativo.GERENCIA || sucursalId.equals(actor.sucursalId()),
                 "No puedes consultar otra sucursal");
         return solicitudes.findBySucursalIdOrderByIdDesc(sucursalId).stream().map(AbastecimientoService::convertir).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<SolicitudAbastecimiento> todasGerencia(ActorAutorizado actor) {
+        exigirPermiso(actor != null && actor.rol() == RolOperativo.GERENCIA, "Solo Gerencia puede consultar todas las sucursales");
+        return solicitudes.findAllByOrderByIdDesc().stream().map(AbastecimientoService::convertir).toList();
     }
 
     @Transactional(readOnly = true)

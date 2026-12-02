@@ -120,6 +120,18 @@ public class AutenticacionService {
         if (!activo) sesiones.revocarTodas(u.getId());
     }
 
+    @Transactional
+    public void restablecerEmpleado(UsuarioSesion actor,String correo,String nueva) {
+        if (actor == null || actor.rol() != cl.boxview.backend.servicio.RolOperativo.ADMIN_SUCURSAL || actor.sucursalId() == null)
+            throw new cl.boxview.backend.servicio.PermisoDenegadoException("Solo Administración puede restablecer una cuenta");
+        if (nueva == null || nueva.length() < 8 || nueva.getBytes(StandardCharsets.UTF_8).length > 72)
+            throw new cl.boxview.backend.servicio.ReglaNegocioException("Contraseña inválida (8 caracteres a 72 bytes)");
+        var u=usuarios.bloquearPorCorreo(correo==null?"":correo.trim()).orElseThrow(()->new cl.boxview.backend.servicio.RecursoNoEncontradoException("Cuenta no encontrada"));
+        if (!java.util.Objects.equals(actor.sucursalId(),u.getSucursalId()) || u.getRol()==cl.boxview.backend.servicio.RolOperativo.ADMIN_SUCURSAL || u.getRol()==cl.boxview.backend.servicio.RolOperativo.GERENCIA)
+            throw new cl.boxview.backend.servicio.PermisoDenegadoException("No administras esta cuenta");
+        if (!u.isActivo()) throw new cl.boxview.backend.servicio.ReglaNegocioException("La cuenta está desactivada");
+        u.setClaveHash(encoder.encode(nueva));usuarios.saveAndFlush(u);sesiones.revocarTodas(u.getId());
+    }
     private ResponseStatusException credencialesIncorrectas() {
         return new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Correo o contraseña incorrectos");
     }

@@ -79,7 +79,7 @@ class AutenticacionControllerHttpTest {
         mvc.perform(get("/api/auth/me").header("Authorization","Bearer "+token))
            .andExpect(status().isUnauthorized());
     }
-    @Test void perfilesTiendaAutenticanSinAccesoAOperacionesNoMigradas() throws Exception {
+    @Test void perfilesTiendaConsultanCatalogoSinPermisoDeEscritura() throws Exception {
         String[][] cuentas = {
             {"tienda.alameda@boxview.cl","TRABAJADOR_TIENDA","1"},
             {"tienda.providencia@boxview.cl","TRABAJADOR_TIENDA","2"},
@@ -92,7 +92,11 @@ class AutenticacionControllerHttpTest {
                .andExpect(status().isOk()).andExpect(jsonPath("$.rol").value(cuenta[1]))
                .andExpect(jsonPath("$.sucursalId").value(Integer.parseInt(cuenta[2])));
             mvc.perform(get("/api/productos").header("Authorization","Bearer "+token))
-               .andExpect(status().isForbidden());
+               .andExpect(status().isOk());
+            mvc.perform(get("/api/sucursales/"+cuenta[2]+"/existencias").header("Authorization","Bearer "+token)).andExpect(status().isOk());
+            mvc.perform(get("/api/sucursales/"+cuenta[2]+"/minimos").header("Authorization","Bearer "+token)).andExpect(status().isOk());
+            mvc.perform(get("/api/sucursales/"+(cuenta[2].equals("1")?"2":"1")+"/existencias").header("Authorization","Bearer "+token)).andExpect(status().isForbidden());
+            mvc.perform(put("/api/sucursales/"+cuenta[2]+"/minimos/1").header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content("{\"minimo\":5}")).andExpect(status().isForbidden());
             mvc.perform(post("/api/auth/logout").header("Authorization","Bearer "+token))
                .andExpect(status().isNoContent());
             mvc.perform(get("/api/auth/me").header("Authorization","Bearer "+token))
@@ -139,6 +143,23 @@ class AutenticacionControllerHttpTest {
         mvc.perform(put("/api/auth/empleados/estado").header("Authorization","Bearer "+admin).contentType(MediaType.APPLICATION_JSON).content(estado.replace("false","true")))
             .andExpect(status().isNoContent());
         iniciar("nuevo11@boxview.cl");
+    }
+    @Test void recuperacionAdministrativaRevocaSesionesYRespetaSucursal() throws Exception {
+        String admin=iniciar("admin.alameda@boxview.cl");
+        String otro=iniciar("admin.providencia@boxview.cl");
+        String trabajador=iniciar("tienda.alameda@boxview.cl");
+        String body="{\"correo\":\"tienda.alameda@boxview.cl\",\"nueva\":\"ClaveRecuperada2026!\"}";
+        mvc.perform(put("/api/auth/empleados/restablecer").header("Authorization","Bearer "+otro).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        mvc.perform(put("/api/auth/empleados/restablecer").header("Authorization","Bearer "+trabajador).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        mvc.perform(put("/api/auth/empleados/restablecer").header("Authorization","Bearer "+admin).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/auth/me").header("Authorization","Bearer "+trabajador)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{\"correo\":\"tienda.alameda@boxview.cl\",\"contrasena\":\"ClaveRecuperada2026!\"}")).andExpect(status().isOk());
+    }
+    @Test void minimosProtegidosPorSucursal() throws Exception {
+        String admin=iniciar("admin.alameda@boxview.cl");
+        mvc.perform(get("/api/sucursales/2/minimos").header("Authorization","Bearer "+admin)).andExpect(status().isForbidden());
+        mvc.perform(put("/api/sucursales/2/minimos/1").header("Authorization","Bearer "+admin).contentType(MediaType.APPLICATION_JSON).content("{\"minimo\":5}")).andExpect(status().isForbidden());
+        mvc.perform(put("/api/sucursales/1/minimos/1").header("Authorization","Bearer "+admin).contentType(MediaType.APPLICATION_JSON).content("{\"minimo\":-1}")).andExpect(status().isUnprocessableEntity());
     }
     @Test void claveAlmacenadaNoEsTextoPlano() {
         var usuario=usuarios.findByCorreoIgnoreCase("admin.alameda@boxview.cl").orElseThrow();

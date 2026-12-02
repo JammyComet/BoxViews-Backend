@@ -25,14 +25,19 @@ public class ConfiguracionSeguridad {
             .formLogin(AbstractHttpConfigurer::disable)
             .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a->a
+                .requestMatchers(HttpMethod.GET,"/swagger-ui.html","/swagger-ui/**",
+                    "/v3/api-docs","/v3/api-docs/**","/v3/api-docs.yaml").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/estado").permitAll()
                 .requestMatchers(HttpMethod.POST,"/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/auth/me").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/auth/logout").authenticated()
                 .requestMatchers(HttpMethod.PUT,"/api/auth/contrasena").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/auth/empleados").hasRole("ADMIN_SUCURSAL")
-                .requestMatchers(HttpMethod.PUT,"/api/auth/empleados/estado").hasRole("ADMIN_SUCURSAL")
-                // Los perfiles de tienda aún no tienen operaciones remotas migradas.
+                .requestMatchers(HttpMethod.PUT,"/api/auth/empleados/estado","/api/auth/empleados/restablecer").hasRole("ADMIN_SUCURSAL")
+                .requestMatchers(HttpMethod.GET,"/api/productos","/api/sucursales/*/existencias","/api/sucursales/*/minimos").authenticated()
+                .requestMatchers(HttpMethod.PUT,"/api/sucursales/*/minimos/*").hasRole("ADMIN_SUCURSAL")
+                .requestMatchers(HttpMethod.DELETE,"/api/sucursales/*/minimos/*").hasRole("ADMIN_SUCURSAL")
+                // Las demás operaciones requieren sus roles específicos.
                 .anyRequest().hasAnyRole("JEFE_BODEGA","OPERADOR_BODEGA","ADMIN_SUCURSAL","GERENCIA"))
             .exceptionHandling(e->e
                 .authenticationEntryPoint((req,res,ex)->{

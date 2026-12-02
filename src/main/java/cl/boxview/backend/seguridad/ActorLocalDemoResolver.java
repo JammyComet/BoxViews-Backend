@@ -1,9 +1,7 @@
 package cl.boxview.backend.seguridad;
 
 /**
- * Archivo de compatibilidad de la transición desde el paso 6.
- * Ya NO es un bean Spring ni acepta cabeceras X-Demo-*.
- * Se mantiene para neutralizar la antigua clase al copiar el ZIP sobre el proyecto anterior.
+ * Clase obsoleta conservada por compatibilidad. No registra un bean ni acepta cabeceras de identidad.
  */
 @Deprecated(forRemoval = true)
 public final class ActorLocalDemoResolver {

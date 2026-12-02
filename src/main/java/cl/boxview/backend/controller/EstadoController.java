@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 /**
- * Primer endpoint: verifica que el backend responde.
+ * Verifica que el servicio HTTP responde.
  * No requiere Service ni base de datos.
  */
 @RestController

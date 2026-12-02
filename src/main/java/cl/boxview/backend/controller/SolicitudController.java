@@ -14,7 +14,7 @@ import java.net.URI;
 import java.util.List;
 
 /**
- * Etapa 5: HTTP para creación, cotización, decisión y consultas.
+ * Creación, cotización, decisión y consulta de solicitudes.
  * Acceso protegido por sesión autenticada y permisos de negocio.
  * No se ofrece borrado de solicitudes auditables.
  */
@@ -36,6 +36,11 @@ public class SolicitudController {
         return ResponseEntity.created(URI.create("/api/solicitudes/" + creada.id())).body(creada);
     }
 
+    @GetMapping("/{id}/productos")
+    public List<cl.boxview.backend.dto.ProductoSolicitudResponse> productos(@PathVariable Long id, HttpServletRequest peticion) {
+        return servicio.productosSolicitud(id, actores.obtener(peticion));
+    }
+
     @GetMapping("/{id}")
     public SolicitudAbastecimiento consultar(@PathVariable Long id, HttpServletRequest peticion) {
         return servicio.consultar(id, actores.obtener(peticion));
@@ -47,6 +52,10 @@ public class SolicitudController {
         return servicio.listarSucursal(sucursalId, actores.obtener(peticion));
     }
 
+    @GetMapping("/gerencia/todas")
+    public List<SolicitudAbastecimiento> todasGerencia(HttpServletRequest peticion) {
+        return servicio.todasGerencia(actores.obtener(peticion));
+    }
     @GetMapping("/gerencia/pendientes")
     public List<SolicitudAbastecimiento> pendientesGerencia(HttpServletRequest peticion) {
         return servicio.pendientesGerencia(actores.obtener(peticion));

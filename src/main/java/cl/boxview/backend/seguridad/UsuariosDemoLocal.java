@@ -35,7 +35,7 @@ public class UsuariosDemoLocal {
             crear(repo,encoder,"jefe.tienda.providencia@boxview.cl",clave,RolOperativo.JEFE_TIENDA,2L);
         };
     }
-    // Hibernate puede conservar el ENUM nativo creado en pasos anteriores. Ampliarlo antes del alta.
+    // Amplía los valores del ENUM de roles en bases MySQL existentes.
     private static void ampliarRolesMysqlLocal(JdbcTemplate jdbc) {
         String motor=jdbc.execute((ConnectionCallback<String>) c -> c.getMetaData().getDatabaseProductName());
         if (!"MySQL".equalsIgnoreCase(motor)) return;

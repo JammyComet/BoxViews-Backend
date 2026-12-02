@@ -1,5 +1,4 @@
-# Paso 3: por ahora Docker solo levanta MySQL.
-# Spring Boot se ejecuta desde IntelliJ en localhost:8080.
+# MySQL para desarrollo local.
 services:
   mysql:
     image: mysql:8.4

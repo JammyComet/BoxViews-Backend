@@ -11,7 +11,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.List;
 
-/** Bearer opaco validado en MySQL; ignoramos X-Demo-Usuario/Rol/Sucursal. */
+/** Valida el token Bearer opaco en MySQL; no confía en cabeceras de identidad. */
 public class FiltroSesion extends OncePerRequestFilter {
     private final AutenticacionService servicio;
     public FiltroSesion(AutenticacionService servicio) {this.servicio=servicio;}
