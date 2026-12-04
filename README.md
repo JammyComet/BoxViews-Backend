@@ -4,7 +4,7 @@ API REST de gestión de inventario y abastecimiento. Java 21, Spring Boot y MySQ
 
 ## Cuentas de demostración
 
-Contraseña inicial local: `DemoBoxView2026!` (si no se ha modificado).
+Contraseña inicial local: `DemoBoxView2026!` (si no se ha modificado)
 
 | Rol | Alameda | Providencia |
 |---|---|---|
